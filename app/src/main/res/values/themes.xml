@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.Foco" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Modo claro: la ventana ya nace con el fondo crema para evitar
+         un destello blanco mientras carga Compose. -->
+    <style name="Theme.Foco" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/foco_crema</item>
+    </style>
 </resources>
