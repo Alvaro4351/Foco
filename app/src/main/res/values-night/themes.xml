@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Modo oscuro -->
+    <style name="Theme.Foco" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/foco_carbon</item>
+    </style>
+</resources>
