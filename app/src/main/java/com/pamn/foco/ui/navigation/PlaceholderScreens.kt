@@ -49,9 +49,6 @@ import kotlinx.coroutines.launch
  * lo harán a través de su ViewModel.
  */
 
-private const val TEST_EMAIL = "prueba@foco.app"
-private const val TEST_PASSWORD = "foco1234"
-
 private fun Throwable.userText(): String = (this as? AppError)?.userMessage ?: (message ?: toString())
 
 @Composable
@@ -79,72 +76,6 @@ private fun PlaceholderScaffold(
 private fun Message(text: String?) {
     if (text != null) {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground)
-    }
-}
-
-// ---------------------------------------------------------------- Login
-
-@Composable
-internal fun LoginPlaceholder(onGoToRegister: () -> Unit) {
-    val container = LocalContext.current.appContainer
-    val scope = rememberCoroutineScope()
-    var loading by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-
-    PlaceholderScaffold(title = "LOGIN", issue = "#14") {
-        Message(message)
-        FocoButton(
-            text = "Entrar con $TEST_EMAIL",
-            loading = loading,
-            modifier = Modifier.fillMaxWidth(),
-            onClick = {
-                scope.launch {
-                    loading = true
-                    container.sessionManager.signIn(TEST_EMAIL, TEST_PASSWORD)
-                        .onFailure { message = it.userText() }
-                    // Si va bien, FocoNavHost lleva a la lista solo.
-                    loading = false
-                }
-            },
-        )
-        FocoButton(
-            text = "Ir a registro",
-            style = FocoButtonStyle.Secondary,
-            modifier = Modifier.fillMaxWidth(),
-            onClick = onGoToRegister,
-        )
-    }
-}
-
-@Composable
-internal fun RegisterPlaceholder(onBack: () -> Unit) {
-    val container = LocalContext.current.appContainer
-    val scope = rememberCoroutineScope()
-    var loading by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-
-    PlaceholderScaffold(title = "REGISTRO", issue = "#14") {
-        Message(message)
-        FocoButton(
-            text = "Crear cuenta $TEST_EMAIL",
-            loading = loading,
-            modifier = Modifier.fillMaxWidth(),
-            onClick = {
-                scope.launch {
-                    loading = true
-                    container.sessionManager.signUp(TEST_EMAIL, TEST_PASSWORD)
-                        .onFailure { message = it.userText() }
-                    loading = false
-                }
-            },
-        )
-        FocoButton(
-            text = "Volver",
-            style = FocoButtonStyle.Secondary,
-            leadingIcon = Icons.AutoMirrored.Rounded.ArrowBack,
-            modifier = Modifier.fillMaxWidth(),
-            onClick = onBack,
-        )
     }
 }
 
