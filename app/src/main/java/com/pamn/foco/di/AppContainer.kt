@@ -1,0 +1,48 @@
+package com.pamn.foco.di
+
+import android.content.Context
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.pamn.foco.data.local.AppDatabase
+import com.pamn.foco.data.remote.FirestoreTaskDataSource
+import com.pamn.foco.data.repository.AuthRepositoryImpl
+import com.pamn.foco.data.repository.TaskRepositoryImpl
+import com.pamn.foco.data.session.SessionManager
+import com.pamn.foco.data.sync.SyncScheduler
+import com.pamn.foco.data.sync.WorkManagerSyncScheduler
+import com.pamn.foco.domain.repository.AuthRepository
+import com.pamn.foco.domain.repository.TaskRepository
+
+/**
+ * Inyección de dependencias manual.
+ *
+ * Aquí se crean una sola vez todas las piezas de la app y se conectan entre
+ * sí. Los ViewModels piden lo que necesitan a este contenedor y reciben
+ * interfaces (TaskRepository, AuthRepository), nunca las clases concretas.
+ * "by lazy" hace que cada pieza se cree la primera vez que se usa.
+ */
+class AppContainer(context: Context) {
+
+    private val appContext = context.applicationContext
+
+    private val database by lazy { AppDatabase.getInstance(appContext) }
+    private val firebaseAuth by lazy { FirebaseAuth.getInstance() }
+    private val firestore by lazy { FirebaseFirestore.getInstance() }
+
+    val syncScheduler: SyncScheduler by lazy { WorkManagerSyncScheduler(appContext) }
+
+    val authRepository: AuthRepository by lazy { AuthRepositoryImpl(firebaseAuth) }
+
+    val taskRepository: TaskRepository by lazy {
+        TaskRepositoryImpl(
+            dao = database.taskDao(),
+            remote = FirestoreTaskDataSource(firestore),
+            authRepository = authRepository,
+            syncScheduler = syncScheduler,
+        )
+    }
+
+    val sessionManager: SessionManager by lazy {
+        SessionManager(authRepository, taskRepository, syncScheduler)
+    }
+}
