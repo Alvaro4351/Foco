@@ -16,21 +16,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.pamn.foco.di.appContainer
+import com.pamn.foco.ui.screens.login.LoginScreen
+import com.pamn.foco.ui.screens.login.RegisterScreen
 
-/**
- * Raíz de la interfaz: el NavHost con todas las pantallas.
- *
- * Redirección por sesión: esta función escucha authState y
- *  - si el usuario inicia sesión o crea la cuenta, va a la lista de tareas;
- *  - si cierra sesión (o la sesión caduca), vuelve al login.
- * En los dos casos se vacía la pila, para que "Atrás" no lleve a una
- * pantalla que ya no corresponde. Por eso las pantallas de login y ajustes
- * NO tienen que navegar después de entrar o salir: basta con llamar a
- * SessionManager.
- *
- * Las pantallas que aún no existen están como PlaceholderScreen
- * (ver PlaceholderScreens.kt). Al hacer cada una, se sustituye su línea aquí.
- */
+// Todas las pantallas de la app.
+// Este NavHost también vigila la sesión: si alguien entra va a la lista y si sale vuelve al login,
+// vaciando la pila para que "Atrás" no lleve a donde no toca. Por eso Login y Ajustes no navegan solos.
+// Lo que aún no está hecho son placeholders (PlaceholderScreens.kt).
 @Composable
 fun FocoNavHost(
     navController: NavHostController = rememberNavController(),
@@ -42,7 +34,6 @@ fun FocoNavHost(
     )
     val isLoggedIn = user != null
 
-    // Se decide una sola vez al abrir la app.
     val startDestination = remember { if (authRepository.currentUser != null) Routes.TASKS else Routes.LOGIN }
 
     LaunchedEffect(isLoggedIn) {
@@ -69,12 +60,12 @@ fun FocoNavHost(
     ) {
         // ---------- Sin sesión (#14, Alvaro) ----------
         composable(Routes.LOGIN) {
-            LoginPlaceholder(
+            LoginScreen(
                 onGoToRegister = { navController.navigate(Routes.REGISTER) },
             )
         }
         composable(Routes.REGISTER) {
-            RegisterPlaceholder(
+            RegisterScreen(
                 onBack = { navController.popBackStack() },
             )
         }
