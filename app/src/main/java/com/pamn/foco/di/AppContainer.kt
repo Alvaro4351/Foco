@@ -8,6 +8,7 @@ import com.pamn.foco.data.remote.FirestoreTaskDataSource
 import com.pamn.foco.data.repository.AuthRepositoryImpl
 import com.pamn.foco.data.repository.TaskRepositoryImpl
 import com.pamn.foco.data.session.SessionManager
+import com.pamn.foco.data.settings.SettingsRepository
 import com.pamn.foco.data.sync.SyncScheduler
 import com.pamn.foco.data.sync.WorkManagerSyncScheduler
 import com.pamn.foco.domain.repository.AuthRepository
@@ -41,6 +42,9 @@ class AppContainer(context: Context) {
             syncScheduler = syncScheduler,
         )
     }
+
+    // Preferencias de la app (tema y notificaciones), guardadas en el móvil
+    val settingsRepository: SettingsRepository by lazy { SettingsRepository(appContext) }
 
     val sessionManager: SessionManager by lazy {
         SessionManager(authRepository, taskRepository, syncScheduler)
