@@ -1,6 +1,7 @@
 package com.pamn.foco.ui.screens.tasklist
 
 import android.content.res.Configuration
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,16 +18,29 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,7 +53,6 @@ import com.pamn.foco.ui.components.FocoButton
 import com.pamn.foco.ui.components.FocoHeadline
 import com.pamn.foco.ui.components.FocoSegmentedTabs
 import com.pamn.foco.ui.components.FocoWordmark
-import com.pamn.foco.ui.components.TaskCard
 import com.pamn.foco.ui.theme.FocoDimens
 import com.pamn.foco.ui.theme.FocoTheme
 
@@ -51,10 +64,31 @@ fun TaskListScreen(
     viewModel: TaskListViewModel = viewModel(factory = TaskListViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Cada acción (tachar, borrar) manda un mensaje; si se pulsa "Deshacer", se deshace la última
+    LaunchedEffect(Unit) {
+        viewModel.messages.collect { message ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = "Deshacer",
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.undo()
+        }
+    }
+
     TaskListContent(
         state = state,
+        snackbarHostState = snackbarHostState,
         onSelectTab = viewModel::selectTab,
         onToggleDone = viewModel::toggleDone,
+        onDelete = viewModel::delete,
+        onStatusFilterChange = viewModel::setStatusFilter,
+        onTogglePriorityFilter = viewModel::togglePriorityFilter,
+        onSortChange = viewModel::setSort,
+        onClearFilters = viewModel::clearFilters,
         onNewTask = onNewTask,
         onOpenTask = onOpenTask,
         onOpenSettings = onOpenSettings,
@@ -64,12 +98,20 @@ fun TaskListScreen(
 @Composable
 fun TaskListContent(
     state: TaskListUiState,
+    snackbarHostState: SnackbarHostState,
     onSelectTab: (TaskTab) -> Unit,
     onToggleDone: (Task) -> Unit,
+    onDelete: (Task) -> Unit,
+    onStatusFilterChange: (StatusFilter) -> Unit,
+    onTogglePriorityFilter: (Priority) -> Unit,
+    onSortChange: (TaskSortStrategy) -> Unit,
+    onClearFilters: () -> Unit,
     onNewTask: () -> Unit,
     onOpenTask: (String) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    var showFilters by remember { mutableStateOf(false) }
+
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(
@@ -90,6 +132,7 @@ fun TaskListContent(
                     text = "HOY TOCA.",
                     highlight = "TOCA",
                     style = MaterialTheme.typography.displayMedium,
+                    modifier = Modifier.semantics { heading() },
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -104,6 +147,25 @@ fun TaskListContent(
                     onSelect = { onSelectTab(TaskTab.entries[it]) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Orden: ${state.sort.label.lowercase()}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = { showFilters = true }) {
+                        Icon(Icons.Rounded.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
+                        Text(
+                            text = if (state.filter.activeCount > 0) "  Filtros (${state.filter.activeCount})" else "  Filtrar",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
+                }
             }
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -115,6 +177,11 @@ fun TaskListContent(
                     state.error != null -> EmptyState(
                         title = "Algo ha fallado",
                         message = state.error,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                    state.tasks.isEmpty() && state.filter.activeCount > 0 -> EmptyState(
+                        title = "Sin resultados",
+                        message = "Ninguna tarea cumple los filtros. Prueba a quitarlos.",
                         modifier = Modifier.align(Alignment.Center),
                     )
                     state.tasks.isEmpty() -> EmptyState(
@@ -132,17 +199,18 @@ fun TaskListContent(
                         contentPadding = PaddingValues(
                             start = FocoDimens.ScreenPadding,
                             end = FocoDimens.ScreenPadding,
-                            top = 24.dp,
+                            top = 16.dp,
                             bottom = 120.dp,
                         ),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         items(state.tasks, key = { it.id }) { task ->
-                            TaskCard(
+                            SwipeableTaskCard(
                                 task = task,
                                 now = state.now,
                                 onClick = { onOpenTask(task.id) },
                                 onToggleDone = { onToggleDone(task) },
+                                onDelete = { onDelete(task) },
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -157,8 +225,37 @@ fun TaskListContent(
                         .align(Alignment.BottomEnd)
                         .padding(end = FocoDimens.ScreenPadding, bottom = 16.dp),
                 )
+
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = FocoDimens.ScreenPadding)
+                        .padding(bottom = 88.dp),
+                ) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        modifier = Modifier.border(FocoDimens.Border, FocoTheme.colors.border, MaterialTheme.shapes.medium),
+                        shape = MaterialTheme.shapes.medium,
+                        containerColor = MaterialTheme.colorScheme.onBackground,
+                        contentColor = MaterialTheme.colorScheme.background,
+                        actionColor = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
+    }
+
+    if (showFilters) {
+        FilterSheet(
+            filter = state.filter,
+            sort = state.sort,
+            onStatusChange = onStatusFilterChange,
+            onTogglePriority = onTogglePriorityFilter,
+            onSortChange = onSortChange,
+            onClear = onClearFilters,
+            onDismiss = { showFilters = false },
+        )
     }
 }
 
@@ -187,7 +284,8 @@ private fun TaskListLightPreview() {
     FocoTheme(darkTheme = false) {
         TaskListContent(
             TaskListUiState(isLoading = false, tasks = sampleTasks(now), todayPending = 2, now = now),
-            {}, {}, {}, {}, {},
+            remember { SnackbarHostState() },
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
         )
     }
 }
@@ -196,6 +294,10 @@ private fun TaskListLightPreview() {
 @Composable
 private fun TaskListDarkEmptyPreview() {
     FocoTheme(darkTheme = true) {
-        TaskListContent(TaskListUiState(isLoading = false), {}, {}, {}, {}, {})
+        TaskListContent(
+            TaskListUiState(isLoading = false),
+            remember { SnackbarHostState() },
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+        )
     }
 }
