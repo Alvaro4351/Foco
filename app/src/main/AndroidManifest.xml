@@ -4,6 +4,8 @@
 
     <!-- Necesario para Firebase (login y Firestore) -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 13+ pide permiso para mostrar notificaciones (recordatorios) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".FocoApplication"
