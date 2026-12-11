@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Solo en debug: deja usar http para hablar con n8n corriendo en el PC
-  (10.0.2.2 desde el emulador). La versión release usa la de src/main, que lo prohíbe.
+  (localhost con adb reverse, o 10.0.2.2 desde el emulador). La versión release usa la de
+  src/main, que lo prohíbe.
 -->
 <network-security-config>
     <domain-config cleartextTrafficPermitted="true">

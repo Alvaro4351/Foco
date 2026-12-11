@@ -1,6 +1,11 @@
 rules_version = '2';
 
-
+// Reglas de seguridad de Cloud Firestore para Foco.
+// Cada usuario solo puede leer y escribir sus propias tareas,
+// y las tareas tienen que tener un título válido (1 a 80 caracteres).
+// En users/{uid} cada usuario guarda los datos de las automatizaciones (Campus Virtual
+// y resumen diario). n8n escribe ahí cómo fue la importación con su cuenta de servicio,
+// que no pasa por estas reglas.
 service cloud.firestore {
   match /databases/{database}/documents {
 

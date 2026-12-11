@@ -8,9 +8,10 @@
 const OPENING_EVENT = /\b(se abre|abre|abierto|opens|apertura)\b/i;
 const EXAM = /\b(examen|exam|parcial|prueba final)\b/i;
 const TITLE_MAX = 80;
-// Moodle pone delante o detrás del nombre de la entrega cosas como "Vencimiento de" o "is due"
-const DUE_PREFIX = /^(vencimiento de|fecha l[ií]mite de|fecha de entrega de|entrega de)\s+/i;
-const DUE_SUFFIX = /\s+(vence|is due|due)$/i;
+// Moodle pone delante o detrás del nombre de la entrega cosas como "Vencimiento de",
+// "Se cierra" (cuestionarios) o "is due"
+const DUE_PREFIX = /^(vencimiento de|fecha l[ií]mite de|fecha de entrega de|entrega de|se cierra|cierre de)\s+/i;
+const DUE_SUFFIX = /\s+(vence|se cierra|cierra|is due|due|closes)$/i;
 // Las tareas del Campus van a "Clase", una de las categorías que sugiere el formulario
 const CATEGORY = 'Clase';
 

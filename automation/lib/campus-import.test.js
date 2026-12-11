@@ -138,6 +138,8 @@ test('quita el "Vencimiento de" de Moodle y deja el nombre de la entrega', () =>
   assert.equal(cleanTitle('Vencimiento de TRABAJO FINAL: Entrega de la Aplicación Móvil'), 'TRABAJO FINAL: Entrega de la Aplicación Móvil');
   assert.equal(cleanTitle('Práctica 3 vence'), 'Práctica 3');
   assert.equal(cleanTitle('Assignment 2 is due'), 'Assignment 2');
+  assert.equal(cleanTitle('Se cierra Cuestionario Patrones de Diseño'), 'Cuestionario Patrones de Diseño');
+  assert.equal(cleanTitle('Quiz 1 closes'), 'Quiz 1');
   assert.equal(cleanTitle('Reunión con el profesor'), 'Reunión con el profesor');
 });
 
