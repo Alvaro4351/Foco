@@ -1,0 +1,238 @@
+{
+  "id": "FocoCampusUnUsr1",
+  "name": "Campus · importar un usuario",
+  "active": false,
+  "nodes": [
+    {
+      "id": "07286d0f-a7b4-0de1-5b0b-59d387b749bf",
+      "name": "Cuando lo llama otro workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "4d66cfe0-99fe-19ee-d3cc-724de25388c6",
+      "name": "Leer usuario",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ ($env.FIRESTORE_URL || 'https://firestore.googleapis.com/v1') + '/projects/' + $env.FIREBASE_PROJECT_ID + '/databases/(default)/documents' + '/users/' + $json.uid }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "FocoFirebaseCred",
+          "name": "Foco · Firebase (cuenta de servicio)"
+        }
+      }
+    },
+    {
+      "id": "86623f29-ac0d-edcd-0947-a90adc689351",
+      "name": "Descargar calendario",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $json.body?.fields?.campusUrl?.stringValue || 'http://campus-no-conectado.invalid' }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5d098123-9385-32af-d99a-26603176f6aa",
+      "name": "Leer tareas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ ($env.FIRESTORE_URL || 'https://firestore.googleapis.com/v1') + '/projects/' + $env.FIREBASE_PROJECT_ID + '/databases/(default)/documents' + '/users/' + $('Cuando lo llama otro workflow').first().json.uid + '/tasks?pageSize=1000' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "FocoFirebaseCred",
+          "name": "Foco · Firebase (cuenta de servicio)"
+        }
+      }
+    },
+    {
+      "id": "5c550843-2d22-d820-ef0e-15b0d94d3834",
+      "name": "Preparar cambios",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Importación del Campus Virtual: lee el calendario iCal de Moodle y decide\n// qué tareas hay que crear o actualizar en Firestore.\n//\n// Este mismo código va dentro del nodo \"Preparar cambios\" del workflow\n// \"Campus · importar un usuario\" (lo copia tools/build-workflows.js),\n// y aquí se puede probar con `node --test`.\n\nconst OPENING_EVENT = /\\b(se abre|abre|abierto|opens|apertura)\\b/i;\nconst EXAM = /\\b(examen|exam|parcial|prueba final)\\b/i;\nconst TITLE_MAX = 80;\n// Moodle pone delante o detrás del nombre de la entrega cosas como \"Vencimiento de\" o \"is due\"\nconst DUE_PREFIX = /^(vencimiento de|fecha l[ií]mite de|fecha de entrega de|entrega de)\\s+/i;\nconst DUE_SUFFIX = /\\s+(vence|is due|due)$/i;\n// Las tareas del Campus van a \"Clase\", una de las categorías que sugiere el formulario\nconst CATEGORY = 'Clase';\n\n// ---------- Lectura del .ics ----------\n\nfunction unfold(text) {\n  // En iCal una línea larga sigue en la siguiente si esta empieza por espacio\n  return text.replace(/\\r\\n/g, '\\n').replace(/\\n[ \\t]/g, '');\n}\n\nfunction unescapeText(value) {\n  return value\n    .replace(/\\\\n/gi, '\\n')\n    .replace(/\\\\([,;\\\\])/g, '$1')\n    .trim();\n}\n\n// Diferencia en ms entre la hora de una zona y UTC en un momento dado\nfunction tzOffset(utcMs, timeZone) {\n  const parts = new Intl.DateTimeFormat('en-US', {\n    timeZone,\n    hourCycle: 'h23',\n    year: 'numeric', month: '2-digit', day: '2-digit',\n    hour: '2-digit', minute: '2-digit', second: '2-digit',\n  }).formatToParts(new Date(utcMs));\n  const get = (type) => Number(parts.find((p) => p.type === type).value);\n  const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));\n  return asUtc - utcMs;\n}\n\n// 20261215T225900Z (UTC), 20261215T235900 (hora local de TZID) o 20261215 (todo el día -> 23:59)\nfunction parseIcsDate(value, params, defaultTimeZone) {\n  const m = /^(\\d{4})(\\d{2})(\\d{2})(?:T(\\d{2})(\\d{2})(\\d{2})(Z)?)?$/.exec(value.trim());\n  if (!m) return null;\n  const [, y, mo, d, h = '23', mi = '59', s = '00', z] = m;\n  const naive = Date.UTC(+y, +mo - 1, +d, +h, +mi, +s);\n  if (z) return naive;\n  const zone = params.TZID || defaultTimeZone;\n  try {\n    // Dos pasadas para acertar también en los cambios de hora\n    let guess = naive - tzOffset(naive, zone);\n    guess = naive - tzOffset(guess, zone);\n    return guess;\n  } catch {\n    return naive;\n  }\n}\n\nfunction parseIcs(text, defaultTimeZone = 'UTC') {\n  const events = [];\n  let current = null;\n\n  for (const line of unfold(text).split('\\n')) {\n    if (line === 'BEGIN:VEVENT') { current = {}; continue; }\n    if (line === 'END:VEVENT') { if (current) events.push(current); current = null; continue; }\n    if (!current) continue;\n\n    const colon = line.indexOf(':');\n    if (colon < 0) continue;\n    const [name, ...rawParams] = line.slice(0, colon).split(';');\n    const value = line.slice(colon + 1);\n    const params = Object.fromEntries(rawParams.map((p) => {\n      const [k, v = ''] = p.split('=');\n      return [k.toUpperCase(), v.replace(/^\"|\"$/g, '')];\n    }));\n\n    switch (name.toUpperCase()) {\n      case 'UID': current.uid = value.trim(); break;\n      case 'SUMMARY': current.summary = unescapeText(value); break;\n      case 'DESCRIPTION': current.description = unescapeText(value); break;\n      case 'CATEGORIES': current.course = unescapeText(value.split(',')[0]); break;\n      case 'DTSTART': current.start = parseIcsDate(value, params, defaultTimeZone); break;\n      default: break;\n    }\n  }\n  return events.filter((e) => e.uid && e.summary && e.start);\n}\n\n// ---------- Decidir qué cambiar ----------\n\n// El id de la tarea sale del UID del evento: así no se duplica aunque se importe muchas veces\nfunction taskIdFor(eventUid) {\n  return 'moodle-' + eventUid.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 100);\n}\n\n// Tareas que ya hay en Firestore (respuesta de la API REST) -> mapa por id\nfunction readExistingTasks(firestoreList) {\n  const map = {};\n  for (const doc of firestoreList?.documents ?? []) {\n    const id = doc.name.split('/').pop();\n    const f = doc.fields ?? {};\n    map[id] = {\n      deleted: f.deleted?.booleanValue === true,\n      status: f.status?.stringValue,\n      moodleDue: f.moodleDue?.integerValue != null ? Number(f.moodleDue.integerValue) : null,\n    };\n  }\n  return map;\n}\n\nfunction cleanTitle(summary) {\n  const title = summary.replace(DUE_PREFIX, '').replace(DUE_SUFFIX, '').trim() || summary;\n  return title.charAt(0).toUpperCase() + title.slice(1);\n}\n\nfunction describe(event) {\n  const course = event.course ? ` (asignatura ${event.course})` : '';\n  const extra = event.description ? `\\n\\n${event.description.slice(0, 300)}` : '';\n  return `Importada del Campus Virtual${course}.${extra}`;\n}\n\n/**\n * Reglas:\n *  - Evento nuevo con fecha futura -> se crea la tarea.\n *  - La tarea ya existe y nadie la ha tocado desde la app (sigue teniendo moodleDue):\n *    si el profesor cambió la fecha, se actualiza.\n *  - Si el usuario la completó, la borró o la editó en la app, se respeta: no se toca.\n *  - Los avisos de \"se abre la entrega\" no son tareas y se ignoran.\n */\nfunction planImport({ events, existing, uid, now }) {\n  const toCreate = [];\n  const toUpdate = [];\n\n  for (const event of events) {\n    if (OPENING_EVENT.test(event.summary)) continue;\n    const id = taskIdFor(event.uid);\n    const task = existing[id];\n\n    if (!task) {\n      if (event.start <= now) continue; // ya pasó: no tiene sentido crearla\n      toCreate.push({\n        id,\n        userId: uid,\n        title: cleanTitle(event.summary).slice(0, TITLE_MAX),\n        description: describe(event),\n        dueDate: event.start,\n        priority: EXAM.test(event.summary) ? 'HIGH' : 'MEDIUM',\n        category: CATEGORY,\n        status: 'PENDING',\n        createdAt: now,\n        updatedAt: now,\n        deleted: false,\n        moodleDue: event.start,\n        source: 'moodle',\n      });\n    } else if (!task.deleted && task.status !== 'DONE' && task.moodleDue != null && task.moodleDue !== event.start) {\n      toUpdate.push({ id, dueDate: event.start });\n    }\n  }\n\n  return { toCreate, toUpdate, total: events.filter((e) => !OPENING_EVENT.test(e.summary)).length };\n}\n\n// ---------- Escrituras para la API REST de Firestore ----------\n\nfunction toFirestoreValue(v) {\n  if (v === null || v === undefined) return { nullValue: null };\n  if (typeof v === 'boolean') return { booleanValue: v };\n  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };\n  return { stringValue: String(v) };\n}\n\nfunction toFields(obj) {\n  return Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, toFirestoreValue(v)]));\n}\n\n/** Todo en un solo commit: tareas nuevas, fechas cambiadas y el estado de la importación. */\nfunction buildCommit({ projectId, uid, plan, now, error }) {\n  const base = `projects/${projectId}/databases/(default)/documents/users/${uid}`;\n  const writes = [];\n\n  for (const task of plan?.toCreate ?? []) {\n    writes.push({\n      update: { name: `${base}/tasks/${task.id}`, fields: toFields(task) },\n      currentDocument: { exists: false },\n    });\n  }\n  for (const change of plan?.toUpdate ?? []) {\n    writes.push({\n      update: {\n        name: `${base}/tasks/${change.id}`,\n        fields: toFields({ dueDate: change.dueDate, moodleDue: change.dueDate, updatedAt: now }),\n      },\n      updateMask: { fieldPaths: ['dueDate', 'moodleDue', 'updatedAt'] },\n      currentDocument: { exists: true },\n    });\n  }\n\n  // Estado que la app enseña en la pantalla del Campus. Si no hay error, campusError se borra\n  // (está en la máscara pero no en los campos).\n  const status = { campusLastImportAt: now };\n  if (plan) status.campusLastImportCount = plan.total;\n  if (error) status.campusError = error;\n  writes.push({\n    update: { name: base, fields: toFields(status) },\n    updateMask: { fieldPaths: [...Object.keys(status), ...(error ? [] : ['campusError'])] },\n  });\n\n  return { writes };\n}\n\n\n// ---------- Datos de los nodos anteriores ----------\nconst uid = $('Cuando lo llama otro workflow').first().json.uid;\nconst user = $('Leer usuario').first().json;\nconst calendar = $('Descargar calendario').first().json;\nconst tasks = $('Leer tareas').first().json;\nconst now = Date.now();\nconst ics = typeof calendar.body === 'string' ? calendar.body : (typeof calendar.data === 'string' ? calendar.data : '');\n\nlet plan = null;\nlet error = null;\nif (user.statusCode !== 200 || !user.body?.fields?.campusUrl) {\n  error = 'Tu cuenta no tiene el Campus conectado.';\n} else if (calendar.error || calendar.statusCode !== 200 || !ics.includes('BEGIN:VCALENDAR')) {\n  error = 'No hemos podido leer tu calendario del Campus.';\n} else if (tasks.statusCode !== 200) {\n  error = 'No hemos podido leer tus tareas.';\n} else {\n  const events = parseIcs(ics, $env.GENERIC_TIMEZONE || 'UTC');\n  plan = planImport({ events, existing: readExistingTasks(tasks.body), uid, now });\n}\n\nconst commit = buildCommit({ projectId: $env.FIREBASE_PROJECT_ID, uid, plan, now, error });\nreturn [{\n  json: {\n    commit,\n    result: { uid, added: plan ? plan.toCreate.length : 0, updated: plan ? plan.toUpdate.length : 0, error },\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "dfad64bf-76de-a094-aca3-7402a6aed193",
+      "name": "Guardar en Firestore",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.FIRESTORE_URL || 'https://firestore.googleapis.com/v1') + '/projects/' + $env.FIREBASE_PROJECT_ID + '/databases/(default)/documents' + ':commit' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.commit) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "FocoFirebaseCred",
+          "name": "Foco · Firebase (cuenta de servicio)"
+        }
+      }
+    },
+    {
+      "id": "5f681dae-88f0-f028-d60d-7d2fe29b93cf",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const result = $('Preparar cambios').first().json.result;\nconst saved = $input.first().json;\nif (saved.statusCode !== 200 && !result.error) {\n  return [{ json: { ...result, added: 0, updated: 0, error: 'No hemos podido guardar las tareas.' } }];\n}\nreturn [{ json: result }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Cuando lo llama otro workflow": {
+      "main": [
+        [
+          {
+            "node": "Leer usuario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer usuario": {
+      "main": [
+        [
+          {
+            "node": "Descargar calendario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Descargar calendario": {
+      "main": [
+        [
+          {
+            "node": "Leer tareas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer tareas": {
+      "main": [
+        [
+          {
+            "node": "Preparar cambios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar cambios": {
+      "main": [
+        [
+          {
+            "node": "Guardar en Firestore",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar en Firestore": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}

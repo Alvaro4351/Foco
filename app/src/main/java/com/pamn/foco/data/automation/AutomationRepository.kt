@@ -154,7 +154,12 @@ class FirebaseAutomationRepository(
         throw if (e is TimeoutCancellationException) AppError.Network else e.toAppError()
     }
 
-    private fun Throwable.toImportError(): AppError = when (this) {
+    private fun Throwable.toImportError(): AppError {
+        Timber.w(this, "Fallo al llamar a n8n ($n8nBaseUrl)")
+        return toImportErrorType()
+    }
+
+    private fun Throwable.toImportErrorType(): AppError = when (this) {
         is AppError -> this
         is IOException -> AppError.Service(
             "No hemos podido conectar con el servidor de automatizaciones. Inténtalo más tarde.",
