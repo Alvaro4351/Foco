@@ -13,6 +13,11 @@ import com.pamn.foco.data.sync.SyncScheduler
 import com.pamn.foco.data.sync.WorkManagerSyncScheduler
 import com.pamn.foco.domain.repository.AuthRepository
 import com.pamn.foco.domain.repository.TaskRepository
+import com.pamn.foco.notifications.ReminderNotifier
+import com.pamn.foco.notifications.ReminderScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Inyección de dependencias manual.
@@ -25,6 +30,9 @@ import com.pamn.foco.domain.repository.TaskRepository
 class AppContainer(context: Context) {
 
     private val appContext = context.applicationContext
+
+    // Corrutinas que viven lo mismo que la app (no se cancelan al cerrar una pantalla)
+    val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val database by lazy { AppDatabase.getInstance(appContext) }
     private val firebaseAuth by lazy { FirebaseAuth.getInstance() }
@@ -48,5 +56,12 @@ class AppContainer(context: Context) {
 
     val sessionManager: SessionManager by lazy {
         SessionManager(authRepository, taskRepository, syncScheduler)
+    }
+
+    // Recordatorios (#17)
+    val reminderNotifier: ReminderNotifier by lazy { ReminderNotifier(appContext) }
+
+    val reminderScheduler: ReminderScheduler by lazy {
+        ReminderScheduler(appContext, taskRepository, settingsRepository, reminderNotifier)
     }
 }

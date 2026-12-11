@@ -45,6 +45,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pamn.foco.BuildConfig
+import com.pamn.foco.data.settings.ReminderOffset
 import com.pamn.foco.data.settings.ThemeMode
 import com.pamn.foco.domain.model.AppError
 import com.pamn.foco.ui.components.FocoButton
@@ -87,6 +88,7 @@ fun SettingsScreen(
         onBack = onBack,
         onThemeChange = viewModel::setThemeMode,
         onNotificationsChange = onNotificationsChange,
+        onReminderOffsetChange = viewModel::setReminderOffset,
         onSyncNow = viewModel::syncNow,
         onSignOut = { viewModel.signOut() },
         onForceSignOut = { viewModel.signOut(force = true) },
@@ -100,6 +102,7 @@ fun SettingsContent(
     onBack: () -> Unit,
     onThemeChange: (ThemeMode) -> Unit,
     onNotificationsChange: (Boolean) -> Unit,
+    onReminderOffsetChange: (ReminderOffset) -> Unit,
     onSyncNow: () -> Unit,
     onSignOut: () -> Unit,
     onForceSignOut: () -> Unit,
@@ -165,7 +168,7 @@ fun SettingsContent(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Recordatorios", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "Te avisamos a la hora límite de cada tarea.",
+                            text = "Te avisamos antes de que venza cada tarea.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -182,6 +185,19 @@ fun SettingsContent(
                             uncheckedTrackColor = MaterialTheme.colorScheme.surface,
                             uncheckedBorderColor = FocoTheme.colors.border,
                         ),
+                    )
+                }
+
+                // Sin notificaciones no tiene sentido elegir la antelación
+                if (state.notificationsEnabled) {
+                    Spacer(Modifier.height(16.dp))
+                    Text("Avisarme antes", style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(8.dp))
+                    FocoSegmentedTabs(
+                        options = ReminderOffset.entries.map { it.label },
+                        selectedIndex = state.reminderOffset.ordinal,
+                        onSelect = { onReminderOffsetChange(ReminderOffset.entries[it]) },
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -256,7 +272,7 @@ private fun SettingsLightPreview() {
     FocoTheme(darkTheme = false) {
         SettingsContent(
             SettingsUiState(email = "prueba@foco.app", message = "Todo sincronizado."),
-            {}, {}, {}, {}, {}, {}, {},
+            {}, {}, {}, {}, {}, {}, {}, {},
         )
     }
 }
@@ -267,7 +283,7 @@ private fun SettingsDarkPreview() {
     FocoTheme(darkTheme = true) {
         SettingsContent(
             SettingsUiState(email = "prueba@foco.app", themeMode = ThemeMode.DARK, notificationsEnabled = false),
-            {}, {}, {}, {}, {}, {}, {},
+            {}, {}, {}, {}, {}, {}, {}, {},
         )
     }
 }

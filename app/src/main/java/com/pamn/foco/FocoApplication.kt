@@ -6,8 +6,8 @@ import timber.log.Timber
 
 /**
  * Punto de entrada de la app: se crea antes que cualquier pantalla.
- * Inicializa el logging y el contenedor de dependencias, y si ya hay una
- * sesión iniciada, pide una sincronización para traer los últimos cambios.
+ * Inicializa el logging, el contenedor de dependencias y los recordatorios,
+ * y si ya hay una sesión iniciada, pide una sincronización para traer los últimos cambios.
  */
 class FocoApplication : Application() {
 
@@ -23,6 +23,10 @@ class FocoApplication : Application() {
         }
 
         container = AppContainer(this)
+
+        // Canal de notificaciones y vigilancia de las tareas para programar los recordatorios
+        container.reminderNotifier.createChannel()
+        container.reminderScheduler.start(container.applicationScope)
 
         if (container.authRepository.currentUser != null) {
             container.syncScheduler.requestSync()

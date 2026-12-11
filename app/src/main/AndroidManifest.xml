@@ -29,6 +29,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Botones "Hecha" y "Posponer" de los recordatorios. Solo los lanza la propia app -->
+        <receiver
+            android:name=".notifications.ReminderActionReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

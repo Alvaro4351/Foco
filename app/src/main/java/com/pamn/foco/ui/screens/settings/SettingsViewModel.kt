@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.pamn.foco.data.session.SessionManager
+import com.pamn.foco.data.settings.ReminderOffset
 import com.pamn.foco.data.settings.SettingsRepository
 import com.pamn.foco.data.settings.ThemeMode
 import com.pamn.foco.di.appContainer
@@ -23,6 +24,7 @@ data class SettingsUiState(
     val email: String? = null,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val notificationsEnabled: Boolean = true,
+    val reminderOffset: ReminderOffset = ReminderOffset.HOUR_1,
     val isSyncing: Boolean = false,
     val isSigningOut: Boolean = false,
     val showUnsyncedDialog: Boolean = false,
@@ -41,20 +43,28 @@ class SettingsViewModel(
     private val screenState = MutableStateFlow(SettingsUiState(email = authRepository.currentUser?.email))
 
     val uiState: StateFlow<SettingsUiState> =
-        combine(screenState, settings.themeMode, settings.notificationsEnabled) { state, theme, notifications ->
-            state.copy(themeMode = theme, notificationsEnabled = notifications)
+        combine(
+            screenState,
+            settings.themeMode,
+            settings.notificationsEnabled,
+            settings.reminderOffset,
+        ) { state, theme, notifications, offset ->
+            state.copy(themeMode = theme, notificationsEnabled = notifications, reminderOffset = offset)
         }.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
             screenState.value.copy(
                 themeMode = settings.themeMode.value,
                 notificationsEnabled = settings.notificationsEnabled.value,
+                reminderOffset = settings.reminderOffset.value,
             ),
         )
 
     fun setThemeMode(mode: ThemeMode) = settings.setThemeMode(mode)
 
     fun setNotificationsEnabled(enabled: Boolean) = settings.setNotificationsEnabled(enabled)
+
+    fun setReminderOffset(offset: ReminderOffset) = settings.setReminderOffset(offset)
 
     fun onNotificationPermissionDenied() {
         settings.setNotificationsEnabled(false)

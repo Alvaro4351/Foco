@@ -22,10 +22,15 @@ object Routes {
     /** Crear (sin id) o editar (con id) una tarea. El id es opcional. */
     const val TASK_EDIT = "edit-task?$ARG_TASK_ID={$ARG_TASK_ID}"
 
+    /** Enlace que usan las notificaciones para abrir el detalle de una tarea. */
+    const val TASK_DETAIL_DEEP_LINK = "foco://task/{$ARG_TASK_ID}"
+
     /** Rutas a las que se puede entrar sin sesión iniciada. */
     val authRoutes = setOf(LOGIN, REGISTER)
 
     fun taskDetail(taskId: String) = "task/$taskId"
+
+    fun taskDeepLink(taskId: String) = "foco://task/$taskId"
 
     /** Sin id abre el formulario vacío para crear; con id, para editar esa tarea. */
     fun taskEdit(taskId: String? = null) =
