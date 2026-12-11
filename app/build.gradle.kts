@@ -1,9 +1,19 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.google.services)
 }
+
+// Dirección de n8n. Se cambia en local.properties (n8n.baseUrl=...) sin tocar el código.
+// Por defecto, n8n en este mismo ordenador visto desde el emulador (10.0.2.2 = localhost del PC).
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val n8nBaseUrl: String = localProperties.getProperty("n8n.baseUrl") ?: "http://10.0.2.2:5678"
 
 android {
     namespace = "com.pamn.foco"
@@ -19,6 +29,8 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "N8N_BASE_URL", "\"$n8nBaseUrl\"")
     }
 
     buildTypes {
@@ -35,7 +47,7 @@ android {
     }
     buildFeatures {
         compose = true
-        buildConfig = true // para BuildConfig.DEBUG (Timber)
+        buildConfig = true // BuildConfig.DEBUG (Timber) y N8N_BASE_URL
     }
 }
 

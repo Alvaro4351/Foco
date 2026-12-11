@@ -1,0 +1,221 @@
+{
+  "id": "FocoCampusWebhk1",
+  "name": "Campus · importar desde la app",
+  "active": true,
+  "nodes": [
+    {
+      "id": "c6ccbbab-8ded-9af9-843c-8496cebcd188",
+      "name": "La app pide importar",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "foco-campus-import",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "4ef1a685-3a30-5982-41a1-2f60361d73a1"
+    },
+    {
+      "id": "0c6ecc75-076c-0d4a-3218-1846a8076b68",
+      "name": "Comprobar usuario",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.IDENTITY_URL || 'https://identitytoolkit.googleapis.com/v1') + '/accounts:lookup?key=' + $env.FIREBASE_WEB_API_KEY }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ idToken: $json.body?.idToken ?? '' }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ce86a53e-4026-6d81-63ac-d1b4e2d11e0e",
+      "name": "Sacar uid",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const uid = $input.first().json.body?.users?.[0]?.localId;\nreturn [{ json: { uid: uid ?? null } }];\n"
+      }
+    },
+    {
+      "id": "66d644dd-3d5b-0b6d-e8b2-c41ec987f5c9",
+      "name": "¿Token válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "0489dc63-79ed-b1b9-6d86-55b99b8dce88",
+              "leftValue": "={{ $json.uid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "36f51c08-dd09-5e19-11eb-96947dfcbdaa",
+      "name": "Importar calendario",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "FocoCampusUnUsr1"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "0143f5d5-1382-87b8-86a8-ab5f7d601c56",
+      "name": "Responder a la app",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.error ? { error: $json.error } : { added: $json.added, updated: $json.updated }) }}",
+        "options": {
+          "responseCode": "={{ $json.error ? 422 : 200 }}"
+        }
+      }
+    },
+    {
+      "id": "933ecd45-9c7d-b14d-66a4-a314562cd1c3",
+      "name": "Token no válido",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"Tu sesión no es válida. Vuelve a iniciar sesión.\"}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    }
+  ],
+  "connections": {
+    "La app pide importar": {
+      "main": [
+        [
+          {
+            "node": "Comprobar usuario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comprobar usuario": {
+      "main": [
+        [
+          {
+            "node": "Sacar uid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sacar uid": {
+      "main": [
+        [
+          {
+            "node": "¿Token válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Token válido?": {
+      "main": [
+        [
+          {
+            "node": "Importar calendario",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Token no válido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Importar calendario": {
+      "main": [
+        [
+          {
+            "node": "Responder a la app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}

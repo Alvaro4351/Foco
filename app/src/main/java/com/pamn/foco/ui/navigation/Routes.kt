@@ -12,6 +12,7 @@ object Routes {
     const val REGISTER = "register"
     const val TASKS = "tasks"
     const val SETTINGS = "settings"
+    const val CAMPUS = "campus"
 
     /** Argumento con el id de la tarea en Detalle y en Crear/Editar. */
     const val ARG_TASK_ID = "taskId"

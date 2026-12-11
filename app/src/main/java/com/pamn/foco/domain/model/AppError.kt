@@ -28,6 +28,9 @@ sealed class AppError(
         "Tienes cambios sin sincronizar. Si cierras sesión ahora, se perderán."
     )
 
+    /** Fallos de las automatizaciones (n8n): el mensaje lo decide quien lo lanza. */
+    class Service(message: String) : AppError(message)
+
     class Unknown(cause: Throwable? = null) :
         AppError("Algo ha fallado. Inténtalo de nuevo.", cause)
 }

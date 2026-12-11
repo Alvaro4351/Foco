@@ -18,3 +18,8 @@ app/google-services.json
 # Claves de firma
 *.jks
 *.keystore
+
+# Automatizaciones (n8n): secretos fuera del repositorio
+automation/.env
+automation/secrets/*.json
+automation/build/
