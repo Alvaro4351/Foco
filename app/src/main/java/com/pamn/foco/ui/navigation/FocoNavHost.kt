@@ -24,6 +24,7 @@ import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.pamn.foco.data.settings.SettingsRepository
 import com.pamn.foco.di.appContainer
+import com.pamn.foco.ui.screens.campus.CampusScreen
 import com.pamn.foco.ui.screens.login.LoginScreen
 import com.pamn.foco.ui.screens.login.RegisterScreen
 import com.pamn.foco.ui.screens.settings.SettingsScreen
@@ -88,6 +89,7 @@ fun FocoNavHost(
                 onNewTask = { navController.navigate(Routes.taskEdit()) },
                 onOpenTask = { id -> navController.navigate(Routes.taskDetail(id)) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                onOpenCampus = { navController.navigate(Routes.CAMPUS) },
             )
         }
 
@@ -116,6 +118,13 @@ fun FocoNavHost(
         ) {
             TaskEditScreen(
                 onDone = { navController.popBackStack() },
+            )
+        }
+
+        // Importar entregas del Campus Virtual (automatización con n8n)
+        composable(Routes.CAMPUS) {
+            CampusScreen(
+                onBack = { navController.popBackStack() },
             )
         }
 

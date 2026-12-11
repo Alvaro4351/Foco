@@ -3,6 +3,9 @@ package com.pamn.foco.di
 import android.content.Context
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.pamn.foco.BuildConfig
+import com.pamn.foco.data.automation.AutomationRepository
+import com.pamn.foco.data.automation.FirebaseAutomationRepository
 import com.pamn.foco.data.local.AppDatabase
 import com.pamn.foco.data.remote.FirestoreTaskDataSource
 import com.pamn.foco.data.repository.AuthRepositoryImpl
@@ -63,5 +66,10 @@ class AppContainer(context: Context) {
 
     val reminderScheduler: ReminderScheduler by lazy {
         ReminderScheduler(appContext, taskRepository, settingsRepository, reminderNotifier)
+    }
+
+    // Automatizaciones con n8n: Campus Virtual y resumen diario
+    val automationRepository: AutomationRepository by lazy {
+        FirebaseAutomationRepository(authRepository, firebaseAuth, firestore, BuildConfig.N8N_BASE_URL)
     }
 }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.pamn.foco.data.automation.AutomationRepository
 import com.pamn.foco.data.session.SessionManager
 import com.pamn.foco.data.settings.ReminderOffset
 import com.pamn.foco.data.settings.SettingsRepository
@@ -25,6 +26,7 @@ data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val notificationsEnabled: Boolean = true,
     val reminderOffset: ReminderOffset = ReminderOffset.HOUR_1,
+    val dailySummary: Boolean = false,
     val isSyncing: Boolean = false,
     val isSigningOut: Boolean = false,
     val showUnsyncedDialog: Boolean = false,
@@ -37,6 +39,7 @@ class SettingsViewModel(
     private val taskRepository: TaskRepository,
     private val session: SessionManager,
     private val settings: SettingsRepository,
+    private val automation: AutomationRepository,
 ) : ViewModel() {
 
     // Lo que solo vive mientras la pantalla está abierta (cargando, avisos, diálogo)
@@ -48,8 +51,14 @@ class SettingsViewModel(
             settings.themeMode,
             settings.notificationsEnabled,
             settings.reminderOffset,
-        ) { state, theme, notifications, offset ->
-            state.copy(themeMode = theme, notificationsEnabled = notifications, reminderOffset = offset)
+            automation.profile,
+        ) { state, theme, notifications, offset, profile ->
+            state.copy(
+                themeMode = theme,
+                notificationsEnabled = notifications,
+                reminderOffset = offset,
+                dailySummary = profile.dailySummary,
+            )
         }.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
@@ -65,6 +74,17 @@ class SettingsViewModel(
     fun setNotificationsEnabled(enabled: Boolean) = settings.setNotificationsEnabled(enabled)
 
     fun setReminderOffset(offset: ReminderOffset) = settings.setReminderOffset(offset)
+
+    // El resumen lo manda n8n por correo cada mañana; aquí solo guardamos si lo quiere
+    fun setDailySummary(enabled: Boolean) {
+        viewModelScope.launch {
+            automation.setDailySummary(enabled)
+                .onSuccess {
+                    if (enabled) showMessage("Cada mañana te llegará el resumen a ${screenState.value.email}.", isError = false)
+                }
+                .onFailure { showMessage(it.toUserMessage(), isError = true) }
+        }
+    }
 
     fun onNotificationPermissionDenied() {
         settings.setNotificationsEnabled(false)
@@ -120,6 +140,7 @@ class SettingsViewModel(
                     taskRepository = container.taskRepository,
                     session = container.sessionManager,
                     settings = container.settingsRepository,
+                    automation = container.automationRepository,
                 )
             }
         }

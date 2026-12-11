@@ -1,8 +1,6 @@
 rules_version = '2';
 
-// Reglas de seguridad de Cloud Firestore para Foco.
-// Cada usuario solo puede leer y escribir sus propias tareas,
-// y las tareas tienen que tener un título válido (1 a 80 caracteres).
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -19,6 +17,27 @@ service cloud.firestore {
         && data.priority in ['LOW', 'MEDIUM', 'HIGH']
         && data.status in ['PENDING', 'DONE']
         && data.updatedAt is int;
+    }
+
+    // Campos que la app puede tocar; los de la importación (campusLastImportAt...) son solo de n8n
+    function editableUserFields() {
+      return ['email', 'campusUrl', 'campusConnectedAt', 'dailySummary'];
+    }
+
+    function isValidUserDoc() {
+      let data = request.resource.data;
+      return (!('campusUrl' in data) || (data.campusUrl is string && data.campusUrl.size() < 600))
+        && (!('dailySummary' in data) || data.dailySummary is bool);
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && request.resource.data.keys().hasOnly(editableUserFields())
+        && isValidUserDoc();
+      allow update: if isOwner(userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(editableUserFields())
+        && isValidUserDoc();
     }
 
     match /users/{userId}/tasks/{taskId} {

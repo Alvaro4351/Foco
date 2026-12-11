@@ -39,6 +39,14 @@ class SettingsRepository(context: Context) {
         prefs.edit().putBoolean(KEY_NOTIFICATION_PROMPT, true).apply()
     }
 
+    // El diálogo que explica lo del Campus Virtual solo sale la primera vez
+    val campusIntroShown: Boolean
+        get() = prefs.getBoolean(KEY_CAMPUS_INTRO, false)
+
+    fun markCampusIntroShown() {
+        prefs.edit().putBoolean(KEY_CAMPUS_INTRO, true).apply()
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString(KEY_THEME, mode.name).apply()
         _themeMode.value = mode
@@ -69,5 +77,6 @@ class SettingsRepository(context: Context) {
         const val KEY_NOTIFICATIONS = "notifications_enabled"
         const val KEY_NOTIFICATION_PROMPT = "notification_prompt_shown"
         const val KEY_REMINDER_OFFSET = "reminder_offset"
+        const val KEY_CAMPUS_INTRO = "campus_intro_shown"
     }
 }

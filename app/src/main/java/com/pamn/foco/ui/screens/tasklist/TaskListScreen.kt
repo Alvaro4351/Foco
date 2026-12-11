@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
@@ -61,6 +62,7 @@ fun TaskListScreen(
     onNewTask: () -> Unit,
     onOpenTask: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenCampus: () -> Unit = {},
     viewModel: TaskListViewModel = viewModel(factory = TaskListViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -92,6 +94,7 @@ fun TaskListScreen(
         onNewTask = onNewTask,
         onOpenTask = onOpenTask,
         onOpenSettings = onOpenSettings,
+        onOpenCampus = onOpenCampus,
     )
 }
 
@@ -109,6 +112,7 @@ fun TaskListContent(
     onNewTask: () -> Unit,
     onOpenTask: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenCampus: () -> Unit = {},
 ) {
     var showFilters by remember { mutableStateOf(false) }
 
@@ -122,8 +126,13 @@ fun TaskListContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FocoWordmark(logoSize = 34.dp)
-                IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Rounded.Settings, contentDescription = "Ajustes")
+                Row {
+                    IconButton(onClick = onOpenCampus) {
+                        Icon(Icons.Rounded.School, contentDescription = "Campus Virtual")
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Rounded.Settings, contentDescription = "Ajustes")
+                    }
                 }
             }
 
