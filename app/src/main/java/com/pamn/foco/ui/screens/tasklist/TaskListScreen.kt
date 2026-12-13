@@ -63,6 +63,7 @@ fun TaskListScreen(
     onOpenTask: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenCampus: () -> Unit = {},
+    banner: @Composable () -> Unit = {},
     viewModel: TaskListViewModel = viewModel(factory = TaskListViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -95,6 +96,7 @@ fun TaskListScreen(
         onOpenTask = onOpenTask,
         onOpenSettings = onOpenSettings,
         onOpenCampus = onOpenCampus,
+        banner = banner,
     )
 }
 
@@ -113,6 +115,7 @@ fun TaskListContent(
     onOpenTask: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenCampus: () -> Unit = {},
+    banner: @Composable () -> Unit = {},
 ) {
     var showFilters by remember { mutableStateOf(false) }
 
@@ -150,6 +153,7 @@ fun TaskListContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(20.dp))
+                banner() // p. ej. "Foco a medias" (lo pone FocoNavHost)
                 FocoSegmentedTabs(
                     options = listOf("Hoy", "Todas"),
                     selectedIndex = state.tab.ordinal,

@@ -3,6 +3,7 @@ package com.pamn.foco.ui.navigation
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.tween
@@ -25,6 +26,8 @@ import androidx.navigation.navDeepLink
 import com.pamn.foco.data.settings.SettingsRepository
 import com.pamn.foco.di.appContainer
 import com.pamn.foco.ui.screens.campus.CampusScreen
+import com.pamn.foco.ui.screens.focus.ActiveFocusBanner
+import com.pamn.foco.ui.screens.focus.FocusScreen
 import com.pamn.foco.ui.screens.login.LoginScreen
 import com.pamn.foco.ui.screens.login.RegisterScreen
 import com.pamn.foco.ui.screens.settings.SettingsScreen
@@ -90,6 +93,7 @@ fun FocoNavHost(
                 onOpenTask = { id -> navController.navigate(Routes.taskDetail(id)) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onOpenCampus = { navController.navigate(Routes.CAMPUS) },
+                banner = { ActiveFocusBanner(onContinue = { id -> navController.navigate(Routes.focus(id)) }) },
             )
         }
 
@@ -103,6 +107,7 @@ fun FocoNavHost(
             TaskDetailScreen(
                 onEdit = { id -> navController.navigate(Routes.taskEdit(id)) },
                 onBack = { navController.popBackStack() },
+                onStartFocus = { id -> navController.navigate(Routes.focus(id)) },
             )
         }
 
@@ -118,6 +123,24 @@ fun FocoNavHost(
         ) {
             TaskEditScreen(
                 onDone = { navController.popBackStack() },
+            )
+        }
+
+        // Modo foco a pantalla completa. También se abre desde los avisos "Retoma: …"
+        composable(
+            route = Routes.FOCUS,
+            arguments = listOf(navArgument(Routes.ARG_TASK_ID) { type = NavType.StringType }),
+            deepLinks = listOf(navDeepLink { uriPattern = Routes.FOCUS_DEEP_LINK }),
+        ) {
+            val context = LocalContext.current
+            FocusScreen(
+                onClose = { message ->
+                    message?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                    navController.popBackStack()
+                },
+                onOpenFocus = { route ->
+                    navController.navigate(route) { popUpTo(Routes.FOCUS) { inclusive = true } }
+                },
             )
         }
 

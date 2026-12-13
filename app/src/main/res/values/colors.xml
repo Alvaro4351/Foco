@@ -3,7 +3,7 @@
     <!-- Colores que necesita Android antes de que arranque Compose
          (fondo de la ventana e icono). El resto está en ui/theme/Color.kt. -->
     <color name="foco_crema">#FFF6F1E7</color>
-    <color name="foco_carbon">#FF141416</color>
+    <color name="foco_medianoche">#FF0F1A2B</color>
     <color name="foco_rosa">#FFFF7AB6</color>
     <color name="foco_negro">#FF111111</color>
 </resources>

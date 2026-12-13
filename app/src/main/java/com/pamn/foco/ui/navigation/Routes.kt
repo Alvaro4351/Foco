@@ -26,12 +26,22 @@ object Routes {
     /** Enlace que usan las notificaciones para abrir el detalle de una tarea. */
     const val TASK_DETAIL_DEEP_LINK = "foco://task/{$ARG_TASK_ID}"
 
+    /** Modo foco de una tarea (pantalla completa). */
+    const val FOCUS = "focus/{$ARG_TASK_ID}"
+
+    /** Enlace del aviso "Retoma: …" y del fin de bloque: abre el modo foco. */
+    const val FOCUS_DEEP_LINK = "foco://focus/{$ARG_TASK_ID}"
+
     /** Rutas a las que se puede entrar sin sesión iniciada. */
     val authRoutes = setOf(LOGIN, REGISTER)
 
     fun taskDetail(taskId: String) = "task/$taskId"
 
     fun taskDeepLink(taskId: String) = "foco://task/$taskId"
+
+    fun focus(taskId: String) = "focus/$taskId"
+
+    fun focusDeepLink(taskId: String) = "foco://focus/$taskId"
 
     /** Sin id abre el formulario vacío para crear; con id, para editar esa tarea. */
     fun taskEdit(taskId: String? = null) =

@@ -50,7 +50,7 @@ class ReminderScheduler(
         }
     }
 
-    /** "Posponer": vuelve a avisar dentro de un rato con la misma tarea. */
+
     fun snooze(taskId: String, dueDate: Long, minutes: Long = SNOOZE_MINUTES) {
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInitialDelay(minutes, TimeUnit.MINUTES)
@@ -60,6 +60,29 @@ class ReminderScheduler(
             .build()
         workManager.enqueueUniqueWork("snooze_$taskId", ExistingWorkPolicy.REPLACE, request)
     }
+
+
+    fun scheduleResume(taskId: String, at: Long) {
+        val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+            .setInitialDelay((at - clock()).coerceAtLeast(0), TimeUnit.MILLISECONDS)
+            .setInputData(ReminderWorker.resumeData(taskId))
+            .addTag(TAG_ALL)
+            .addTag(resumeTag(taskId))
+            .build()
+        workManager.enqueueUniqueWork("resume_$taskId", ExistingWorkPolicy.REPLACE, request)
+    }
+
+
+    fun schedulePhaseEnd(taskId: String, at: Long) {
+        val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+            .setInitialDelay((at - clock()).coerceAtLeast(0), TimeUnit.MILLISECONDS)
+            .setInputData(ReminderWorker.phaseEndData(taskId, at))
+            .addTag(TAG_ALL)
+            .build()
+        workManager.enqueueUniqueWork(PHASE_END_WORK, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    fun cancelPhaseEnd() = workManager.cancelUniqueWork(PHASE_END_WORK)
 
     private fun reconcile(plan: ReminderPlan) {
         // Tareas que ya no tienen que avisar (hechas, borradas, sin fecha o ajuste apagado)
@@ -75,9 +98,10 @@ class ReminderScheduler(
             enqueue(id, reminder)
         }
 
-        // Si se completa o se borra una tarea, fuera su aviso y su "posponer"
+        // Si se completa o se borra una tarea, fuera su aviso, su "posponer" y su "retoma"
         (pendingIds - plan.pendingIds).forEach { id ->
             workManager.cancelAllWorkByTag(snoozeTag(id))
+            workManager.cancelAllWorkByTag(resumeTag(id))
             notifier.cancel(id)
         }
 
@@ -100,9 +124,11 @@ class ReminderScheduler(
 
     private fun taskTag(taskId: String) = "reminder_$taskId"
     private fun snoozeTag(taskId: String) = "snooze_$taskId"
+    private fun resumeTag(taskId: String) = "resume_$taskId"
 
     companion object {
         const val TAG_ALL = "foco_reminder"
         const val SNOOZE_MINUTES = 10L
+        private const val PHASE_END_WORK = "focus_phase_end"
     }
 }

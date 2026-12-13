@@ -43,7 +43,7 @@ class TaskListViewModel(
     private val filter = MutableStateFlow(TaskFilter())
     private val sort = MutableStateFlow<TaskSortStrategy>(SortByDueDate)
 
-    // Mensajes para el snackbar ("Tarea borrada · Deshacer"). Channel para que cada uno se muestre una vez
+
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = _messages.receiveAsFlow()
     private var lastCommand: TaskCommand? = null

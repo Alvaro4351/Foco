@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -42,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pamn.foco.domain.model.Priority
 import com.pamn.foco.domain.model.Task
+import com.pamn.foco.focus.FocusLogic
 import com.pamn.foco.ui.components.EmptyState
 import com.pamn.foco.ui.components.FocoButton
 import com.pamn.foco.ui.components.FocoButtonStyle
@@ -64,6 +66,7 @@ private val createdFormat = DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm", L
 fun TaskDetailScreen(
     onEdit: (String) -> Unit,
     onBack: () -> Unit,
+    onStartFocus: (String) -> Unit = {},
     viewModel: TaskDetailViewModel = viewModel(factory = TaskDetailViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,6 +83,7 @@ fun TaskDetailScreen(
         onAskDelete = viewModel::askDelete,
         onConfirmDelete = viewModel::confirmDelete,
         onDismissDelete = viewModel::dismissDelete,
+        onStartFocus = { onStartFocus(viewModel.taskId) },
     )
 }
 
@@ -92,6 +96,7 @@ fun TaskDetailContent(
     onAskDelete: () -> Unit,
     onConfirmDelete: () -> Unit,
     onDismissDelete: () -> Unit,
+    onStartFocus: () -> Unit = {},
 ) {
     val task = state.task
 
@@ -171,6 +176,16 @@ fun TaskDetailContent(
                                 },
                             )
                         }
+                        if (!state.focusStats.isEmpty) {
+                            Spacer(Modifier.height(16.dp))
+                            val blocks = state.focusStats.blocks
+                            Text(
+                                text = "Llevas ${FocusLogic.formatDuration(state.focusStats.totalMs)} en foco" +
+                                    if (blocks > 0) " · $blocks ${if (blocks == 1) "bloque" else "bloques"}" else "",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Spacer(Modifier.height(16.dp))
                         Text(
                             text = "Creada el " + Instant.ofEpochMilli(task.createdAt).atZone(ZoneId.systemDefault()).format(createdFormat),
@@ -179,6 +194,19 @@ fun TaskDetailContent(
                         )
                     }
 
+                    // Modo foco: solo para tareas pendientes
+                    if (!task.isDone) {
+                        FocoButton(
+                            text = "Empezar foco",
+                            onClick = onStartFocus,
+                            style = FocoButtonStyle.Secondary,
+                            leadingIcon = Icons.Rounded.Timer,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = FocoDimens.ScreenPadding)
+                                .padding(top = 8.dp),
+                        )
+                    }
                     FocoButton(
                         text = if (task.isDone) "Marcar como pendiente" else "MARCAR COMO HECHA",
                         onClick = onToggleDone,

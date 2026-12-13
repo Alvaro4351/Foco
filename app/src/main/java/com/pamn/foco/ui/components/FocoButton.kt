@@ -62,10 +62,10 @@ fun FocoButton(
     val shape = MaterialTheme.shapes.medium
     val background = containerColor
         ?: if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
-    val contentColor = if (isPrimary || containerColor != null) {
-        FocoTheme.colors.onAccent
-    } else {
-        MaterialTheme.colorScheme.onSurface
+    val contentColor = when {
+        containerColor == MaterialTheme.colorScheme.error -> MaterialTheme.colorScheme.onError // "Cerrar sesión"
+        isPrimary || containerColor != null -> FocoTheme.colors.onAccent
+        else -> MaterialTheme.colorScheme.onSurface
     }
     val shadowColor = if (isPrimary) FocoTheme.colors.shadow else FocoTheme.colors.shadowSoft
     val maxShadow = if (isPrimary) FocoDimens.ShadowStrong else FocoDimens.ShadowSoft

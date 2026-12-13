@@ -9,11 +9,14 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.pamn.foco.di.appContainer
 import com.pamn.foco.domain.model.Task
 import com.pamn.foco.domain.repository.TaskRepository
+import com.pamn.foco.focus.FocusStats
 import com.pamn.foco.ui.navigation.Routes
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -24,11 +27,14 @@ data class TaskDetailUiState(
     val now: Long = System.currentTimeMillis(),
     val showDeleteDialog: Boolean = false,
     val deleted: Boolean = false,
+    /** Tiempo acumulado en modo foco con esta tarea (en este móvil). */
+    val focusStats: FocusStats = FocusStats(),
 )
 
 class TaskDetailViewModel(
     savedStateHandle: SavedStateHandle,
     private val tasks: TaskRepository,
+    focusStats: Flow<Map<String, FocusStats>> = flowOf(emptyMap()),
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
@@ -38,8 +44,8 @@ class TaskDetailViewModel(
 
     // La tarea se observa en vivo: si se edita o se marca como hecha, la pantalla se actualiza sola
     val uiState: StateFlow<TaskDetailUiState> =
-        combine(tasks.observeTask(taskId), dialogs) { task, local ->
-            local.copy(isLoading = false, task = task, now = clock())
+        combine(tasks.observeTask(taskId), dialogs, focusStats) { task, local, stats ->
+            local.copy(isLoading = false, task = task, now = clock(), focusStats = stats[taskId] ?: FocusStats())
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TaskDetailUiState())
 
     fun toggleDone() {
@@ -62,7 +68,12 @@ class TaskDetailViewModel(
     companion object {
         val Factory = viewModelFactory {
             initializer {
-                TaskDetailViewModel(createSavedStateHandle(), appContainer.taskRepository)
+                val container = appContainer
+                TaskDetailViewModel(
+                    createSavedStateHandle(),
+                    container.taskRepository,
+                    focusStats = container.focusStore.stats,
+                )
             }
         }
     }

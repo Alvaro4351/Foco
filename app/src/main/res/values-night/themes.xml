@@ -2,6 +2,6 @@
 <resources>
     <!-- Modo oscuro -->
     <style name="Theme.Foco" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/foco_carbon</item>
+        <item name="android:windowBackground">@color/foco_medianoche</item>
     </style>
 </resources>

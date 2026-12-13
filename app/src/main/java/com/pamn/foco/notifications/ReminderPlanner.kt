@@ -38,7 +38,7 @@ object ReminderPlanner {
         return ReminderPlan(reminders, pending.map { it.id }.toSet())
     }
 
-    /** Texto de la notificación según lo que falta de verdad (el aviso puede llegar algo tarde). */
+
     fun timeLeftText(dueDate: Long, now: Long): String {
         val minutes = (dueDate - now) / 60_000
         return when {

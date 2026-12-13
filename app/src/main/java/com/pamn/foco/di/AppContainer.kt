@@ -7,6 +7,7 @@ import com.pamn.foco.BuildConfig
 import com.pamn.foco.data.automation.AutomationRepository
 import com.pamn.foco.data.automation.FirebaseAutomationRepository
 import com.pamn.foco.data.local.AppDatabase
+import com.pamn.foco.focus.FocusStore
 import com.pamn.foco.data.remote.FirestoreTaskDataSource
 import com.pamn.foco.data.repository.AuthRepositoryImpl
 import com.pamn.foco.data.repository.TaskRepositoryImpl
@@ -34,7 +35,7 @@ class AppContainer(context: Context) {
 
     private val appContext = context.applicationContext
 
-    // Corrutinas que viven lo mismo que la app (no se cancelan al cerrar una pantalla)
+    // Corrutinas que viven lo mismo que la app
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val database by lazy { AppDatabase.getInstance(appContext) }
@@ -61,15 +62,18 @@ class AppContainer(context: Context) {
         SessionManager(authRepository, taskRepository, syncScheduler)
     }
 
-    // Recordatorios (#17)
+
     val reminderNotifier: ReminderNotifier by lazy { ReminderNotifier(appContext) }
 
     val reminderScheduler: ReminderScheduler by lazy {
         ReminderScheduler(appContext, taskRepository, settingsRepository, reminderNotifier)
     }
 
-    // Automatizaciones con n8n: Campus Virtual y resumen diario
+
     val automationRepository: AutomationRepository by lazy {
         FirebaseAutomationRepository(authRepository, firebaseAuth, firestore, BuildConfig.N8N_BASE_URL)
     }
+
+
+    val focusStore: FocusStore by lazy { FocusStore(appContext) }
 }

@@ -34,10 +34,10 @@ internal val LightFocoColors = FocoColors(
 )
 
 internal val DarkFocoColors = FocoColors(
-    border = Crema,
-    shadow = Crema,
-    shadowSoft = GrisSombra,
-    highlight = RosaOscuro,
+    border = OroBorde,
+    shadow = OroBorde,
+    shadowSoft = SombraNoche,
+    highlight = OroOscuro,
     blue = Azul,
     onAccent = Negro,
 )
