@@ -1,0 +1,133 @@
+{
+  "id": "FocoCampusCada3h",
+  "name": "Campus · revisar cada 3 horas",
+  "active": true,
+  "nodes": [
+    {
+      "id": "67587fc8-17f9-3bbe-316a-305823f01766",
+      "name": "Cada 3 horas",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ff2a059e-c693-1134-29a9-e2c6a45831c6",
+      "name": "Usuarios con Campus",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ ($env.FIRESTORE_URL || 'https://firestore.googleapis.com/v1') + '/projects/' + $env.FIREBASE_PROJECT_ID + '/databases/(default)/documents' + '/users?pageSize=300&mask.fieldPaths=campusUrl' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "FocoFirebaseCred",
+          "name": "Foco · Firebase (cuenta de servicio)"
+        }
+      }
+    },
+    {
+      "id": "4a5adb69-59a8-096d-5ed0-08af8202c0a8",
+      "name": "Uno por usuario",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const docs = $input.first().json.body?.documents ?? [];\nreturn docs\n  .filter((doc) => doc.fields?.campusUrl?.stringValue)\n  .map((doc) => ({ json: { uid: doc.name.split('/').pop() } }));\n"
+      }
+    },
+    {
+      "id": "f5193ed5-0130-935b-834e-f1532a0e31be",
+      "name": "Importar calendario",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "FocoCampusUnUsr1"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Cada 3 horas": {
+      "main": [
+        [
+          {
+            "node": "Usuarios con Campus",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Usuarios con Campus": {
+      "main": [
+        [
+          {
+            "node": "Uno por usuario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Uno por usuario": {
+      "main": [
+        [
+          {
+            "node": "Importar calendario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}

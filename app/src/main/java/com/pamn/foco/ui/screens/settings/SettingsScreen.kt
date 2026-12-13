@@ -89,6 +89,7 @@ fun SettingsScreen(
         onThemeChange = viewModel::setThemeMode,
         onNotificationsChange = onNotificationsChange,
         onReminderOffsetChange = viewModel::setReminderOffset,
+        onDailySummaryChange = viewModel::setDailySummary,
         onSyncNow = viewModel::syncNow,
         onSignOut = { viewModel.signOut() },
         onForceSignOut = { viewModel.signOut(force = true) },
@@ -107,6 +108,7 @@ fun SettingsContent(
     onSignOut: () -> Unit,
     onForceSignOut: () -> Unit,
     onDismissDialog: () -> Unit,
+    onDailySummaryChange: (Boolean) -> Unit = {},
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -177,14 +179,7 @@ fun SettingsContent(
                     Switch(
                         checked = state.notificationsEnabled,
                         onCheckedChange = onNotificationsChange,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = FocoTheme.colors.onAccent,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedBorderColor = FocoTheme.colors.border,
-                            uncheckedThumbColor = FocoTheme.colors.border,
-                            uncheckedTrackColor = MaterialTheme.colorScheme.surface,
-                            uncheckedBorderColor = FocoTheme.colors.border,
-                        ),
+                        colors = focoSwitchColors(),
                     )
                 }
 
@@ -198,6 +193,26 @@ fun SettingsContent(
                         selectedIndex = state.reminderOffset.ordinal,
                         onSelect = { onReminderOffsetChange(ReminderOffset.entries[it]) },
                         modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            FocoCard(modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Resumen diario por correo", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "Cada mañana a las 8:00, lo que vence hoy y lo que tienes atrasado.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = state.dailySummary,
+                        onCheckedChange = onDailySummaryChange,
+                        colors = focoSwitchColors(),
                     )
                 }
             }
@@ -243,6 +258,16 @@ fun SettingsContent(
         }
     }
 }
+
+@Composable
+private fun focoSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = FocoTheme.colors.onAccent,
+    checkedTrackColor = MaterialTheme.colorScheme.primary,
+    checkedBorderColor = FocoTheme.colors.border,
+    uncheckedThumbColor = FocoTheme.colors.border,
+    uncheckedTrackColor = MaterialTheme.colorScheme.surface,
+    uncheckedBorderColor = FocoTheme.colors.border,
+)
 
 @Composable
 private fun SectionTitle(text: String) {

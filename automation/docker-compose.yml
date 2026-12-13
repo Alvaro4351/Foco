@@ -1,0 +1,26 @@
+# n8n para las automatizaciones de Foco (Campus Virtual y resumen diario).
+# Arrancar desde esta carpeta:  docker compose up -d     Parar:  docker compose down
+services:
+  n8n:
+    # Versión fijada: es con la que están probados los workflows
+    image: n8nio/n8n:2.50.9
+    container_name: foco-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    env_file: .env
+    environment:
+      - GENERIC_TIMEZONE=${TIMEZONE:-Atlantic/Canary}
+      - TZ=${TIMEZONE:-Atlantic/Canary}
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false # los workflows leen la configuración del .env con $env
+      - N8N_SECURE_COOKIE=false # en local se entra por http
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - WEBHOOK_URL=http://localhost:5678/
+    volumes:
+      - n8n_data:/home/node/.n8n # workflows, credenciales cifradas e historial
+      - ./workflows:/foco/workflows:ro
+      - ./setup:/foco/setup:ro
+      - ./secrets:/secrets:ro
+
+volumes:
+  n8n_data:

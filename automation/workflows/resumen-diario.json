@@ -1,0 +1,203 @@
+{
+  "id": "FocoResumenDiari",
+  "name": "Resumen diario por correo",
+  "active": true,
+  "nodes": [
+    {
+      "id": "17765c28-6671-39a6-5722-27917c357952",
+      "name": "Cada día a las 8:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fe656935-d862-d8d9-5261-7f4c0c4d91b8",
+      "name": "Usuarios con resumen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ ($env.FIRESTORE_URL || 'https://firestore.googleapis.com/v1') + '/projects/' + $env.FIREBASE_PROJECT_ID + '/databases/(default)/documents' + '/users?pageSize=300&mask.fieldPaths=dailySummary&mask.fieldPaths=email' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "FocoFirebaseCred",
+          "name": "Foco · Firebase (cuenta de servicio)"
+        }
+      }
+    },
+    {
+      "id": "0dbd0399-ed20-8270-0b0e-61eef6259023",
+      "name": "Uno por usuario",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const docs = $input.first().json.body?.documents ?? [];\nreturn docs\n  .filter((doc) => doc.fields?.dailySummary?.booleanValue === true && doc.fields?.email?.stringValue)\n  .map((doc) => ({ json: { uid: doc.name.split('/').pop(), email: doc.fields.email.stringValue } }));\n"
+      }
+    },
+    {
+      "id": "4b221370-cfee-af10-250c-022737b2db6a",
+      "name": "Leer tareas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ ($env.FIRESTORE_URL || 'https://firestore.googleapis.com/v1') + '/projects/' + $env.FIREBASE_PROJECT_ID + '/databases/(default)/documents' + '/users/' + $json.uid + '/tasks?pageSize=1000' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleApi": {
+          "id": "FocoFirebaseCred",
+          "name": "Foco · Firebase (cuenta de servicio)"
+        }
+      }
+    },
+    {
+      "id": "9babbf16-4141-1585-0f71-a6ffe492d5f7",
+      "name": "Preparar correo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Resumen diario: con las tareas de un usuario monta el correo de la mañana.\n//\n// Este mismo código va dentro del nodo \"Preparar correo\" del workflow\n// \"Resumen diario\" (lo copia tools/build-workflows.js).\n\nconst DAY_MS = 86_400_000;\n\n// Fecha (año-mes-día) de un instante en la zona horaria del usuario\nfunction dayKey(ms, timeZone) {\n  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })\n    .format(new Date(ms));\n}\n\nfunction formatTime(ms, timeZone) {\n  return new Intl.DateTimeFormat('es-ES', { timeZone, hour: '2-digit', minute: '2-digit' }).format(new Date(ms));\n}\n\nfunction formatDate(ms, timeZone) {\n  return new Intl.DateTimeFormat('es-ES', { timeZone, weekday: 'long', day: 'numeric', month: 'long' })\n    .format(new Date(ms));\n}\n\nfunction escapeHtml(text) {\n  return String(text).replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\n}\n\n// Respuesta de la API REST de Firestore -> tareas pendientes con fecha\nfunction readPendingTasks(firestoreList) {\n  return (firestoreList?.documents ?? [])\n    .map((doc) => doc.fields ?? {})\n    .filter((f) => f.deleted?.booleanValue !== true && f.status?.stringValue !== 'DONE')\n    .map((f) => ({\n      title: f.title?.stringValue ?? 'Sin título',\n      dueDate: f.dueDate?.integerValue != null ? Number(f.dueDate.integerValue) : null,\n      priority: f.priority?.stringValue ?? 'MEDIUM',\n      category: f.category?.stringValue ?? null,\n    }));\n}\n\n/** Devuelve null si no hay nada que contar: no mandamos correos vacíos. */\nfunction buildSummary({ tasks, now, timeZone }) {\n  const today = dayKey(now, timeZone);\n  const byDate = (a, b) => a.dueDate - b.dueDate;\n\n  const overdue = tasks.filter((t) => t.dueDate != null && t.dueDate < now).sort(byDate);\n  const dueToday = tasks\n    .filter((t) => t.dueDate != null && t.dueDate >= now && dayKey(t.dueDate, timeZone) === today)\n    .sort(byDate);\n  const tomorrow = dayKey(now + DAY_MS, timeZone);\n  const dueTomorrow = tasks.filter((t) => t.dueDate != null && dayKey(t.dueDate, timeZone) === tomorrow).sort(byDate);\n\n  if (overdue.length === 0 && dueToday.length === 0) return null;\n\n  const parts = [];\n  if (dueToday.length) parts.push(`${dueToday.length} para hoy`);\n  if (overdue.length) parts.push(`${overdue.length} ${overdue.length === 1 ? 'atrasada' : 'atrasadas'}`);\n  const subject = `Foco · ${parts.join(' y ')}`;\n\n  const row = (t, when) => {\n    const flag = t.priority === 'HIGH' ? ' <b style=\"color:#B81C31\">· alta</b>' : '';\n    const cat = t.category ? ` <span style=\"color:#4A463F\">(${escapeHtml(t.category)})</span>` : '';\n    return `<li style=\"margin:6px 0\"><b>${escapeHtml(t.title)}</b>${cat} — ${when}${flag}</li>`;\n  };\n  const section = (title, color, items, when) => items.length === 0 ? '' : `\n    <h2 style=\"font-family:Arial,sans-serif;font-size:16px;margin:20px 0 6px;padding:4px 8px;display:inline-block;\n               background:${color};border:2px solid #111;border-radius:8px\">${title}</h2>\n    <ul style=\"padding-left:20px;margin:0\">${items.map((t) => row(t, when(t))).join('')}</ul>`;\n\n  const html = `\n  <div style=\"font-family:Arial,sans-serif;background:#F6F1E7;padding:24px;color:#111\">\n    <div style=\"max-width:520px;margin:auto;background:#fff;border:3px solid #111;border-radius:14px;\n                box-shadow:5px 5px 0 #111;padding:20px\">\n      <p style=\"margin:0;font-weight:bold;font-size:22px\">HOY TOCA.</p>\n      <p style=\"margin:4px 0 0;color:#4A463F\">${escapeHtml(formatDate(now, timeZone))}</p>\n      ${section('Para hoy', '#FFD23F', dueToday, (t) => `a las ${formatTime(t.dueDate, timeZone)}`)}\n      ${section('Atrasadas', '#FF7AB6', overdue, (t) => `vencía el ${formatDate(t.dueDate, timeZone)}`)}\n      ${section('Mañana', '#8BE9C1', dueTomorrow, (t) => `a las ${formatTime(t.dueDate, timeZone)}`)}\n      <p style=\"margin:22px 0 0;font-size:12px;color:#4A463F\">\n        Te llega porque activaste el resumen diario en Foco (Ajustes → Notificaciones).\n      </p>\n    </div>\n  </div>`;\n\n  return { subject, html, counts: { today: dueToday.length, overdue: overdue.length, tomorrow: dueTomorrow.length } };\n}\n\n\n// ---------- Un correo por usuario (si tiene algo para hoy o atrasado) ----------\nconst users = $('Uno por usuario').all();\nconst timeZone = $env.GENERIC_TIMEZONE || 'UTC';\nconst now = Date.now();\n\nreturn $input.all().flatMap((item, i) => {\n  if (item.json.statusCode !== 200) return [];\n  const summary = buildSummary({ tasks: readPendingTasks(item.json.body), now, timeZone });\n  if (!summary) return [];\n  return [{ json: { to: users[i].json.email, subject: summary.subject, html: summary.html, counts: summary.counts } }];\n});\n"
+      }
+    },
+    {
+      "id": "be4765fe-8c86-d3db-cf95-50eeb17d532d",
+      "name": "Enviar correo",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "={{ 'Foco <' + $env.SMTP_USER + '>' }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "FocoCorreoSmtp01",
+          "name": "Foco · Correo (SMTP)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Cada día a las 8:00": {
+      "main": [
+        [
+          {
+            "node": "Usuarios con resumen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Usuarios con resumen": {
+      "main": [
+        [
+          {
+            "node": "Uno por usuario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Uno por usuario": {
+      "main": [
+        [
+          {
+            "node": "Leer tareas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer tareas": {
+      "main": [
+        [
+          {
+            "node": "Preparar correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar correo": {
+      "main": [
+        [
+          {
+            "node": "Enviar correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}
