@@ -50,7 +50,7 @@ class ReminderScheduler(
         }
     }
 
-    /** "Posponer": vuelve a avisar dentro de un rato con la misma tarea. */
+
     fun snooze(taskId: String, dueDate: Long, minutes: Long = SNOOZE_MINUTES) {
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInitialDelay(minutes, TimeUnit.MINUTES)
@@ -61,7 +61,7 @@ class ReminderScheduler(
         workManager.enqueueUniqueWork("snooze_$taskId", ExistingWorkPolicy.REPLACE, request)
     }
 
-    /** Modo foco: "Retoma: …" a la hora que elija el usuario al pausar para seguir luego. */
+
     fun scheduleResume(taskId: String, at: Long) {
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInitialDelay((at - clock()).coerceAtLeast(0), TimeUnit.MILLISECONDS)
@@ -72,7 +72,7 @@ class ReminderScheduler(
         workManager.enqueueUniqueWork("resume_$taskId", ExistingWorkPolicy.REPLACE, request)
     }
 
-    /** Modo foco: aviso de fin de bloque por si la pantalla de foco no está a la vista. */
+
     fun schedulePhaseEnd(taskId: String, at: Long) {
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInitialDelay((at - clock()).coerceAtLeast(0), TimeUnit.MILLISECONDS)

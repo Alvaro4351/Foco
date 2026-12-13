@@ -7,8 +7,7 @@ import java.time.ZoneId
 
 object TaskFilters {
 
-    // "Hoy" = lo pendiente que vence hoy o ya está vencido, más lo que se ha hecho y vencía hoy.
-    // Las tareas sin fecha solo salen en "Todas".
+
     fun isForToday(task: Task, now: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean {
         val due = task.dueDate ?: return false
         val today = toDate(now, zone)
@@ -17,7 +16,7 @@ object TaskFilters {
     }
 
     // Orden por defecto: pendientes primero, luego por fecha (sin fecha al final) y luego por prioridad.
-    // Cuando hagamos el orden configurable (#16) esto pasa a ser una de las estrategias.
+
     val defaultOrder: Comparator<Task> =
         compareBy<Task> { it.isDone }
             .thenBy(nullsLast<Long>()) { it.dueDate }

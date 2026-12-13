@@ -66,7 +66,7 @@ data class FocusSession(
 
     fun isPhaseOver(now: Long): Boolean = remainingMs(now) == 0L
 
-    /** Hora a la que acabará la fase si sigue corriendo (para el aviso con la app cerrada). */
+
     fun phaseEndsAt(): Long? = runningSince?.let { since -> phaseDurationMs()?.let { since + it - elapsedBeforeMs } }
 
     /** Todo el tiempo de trabajo de la sesión, contando el bloque en curso. */
@@ -116,21 +116,17 @@ object FocusLogic {
     /** Arranca la fase que está esperando (un bloque o un descanso). */
     fun startPhase(s: FocusSession, now: Long): FocusSession = s.copy(runningSince = now, elapsedBeforeMs = 0)
 
-    /**
-     * Minutos que quedan hasta la fecha límite, si el bloque elegido no cabe antes.
-     * Devuelve null si cabe (o si la tarea no tiene fecha o ya ha vencido).
-     */
+
     fun minutesUntilDueIfShort(dueDate: Long?, workMinutes: Int?, now: Long): Int? {
         if (dueDate == null || workMinutes == null) return null
         val left = ((dueDate - now) / MINUTE).toInt()
         return if (left in 1 until workMinutes) left else null
     }
 
-    /** Bloque ajustado al tiempo que queda: múltiplo de 5 por debajo, sin bajar del mínimo. */
+
     fun fitToDue(minutesLeft: Int): Int =
         (minutesLeft / 5 * 5).coerceAtLeast(FocusConfig.MIN_WORK)
 
-    /** "MM:SS", o "H:MM:SS" a partir de una hora. */
     fun formatClock(ms: Long): String {
         val totalSeconds = (ms + 999) / 1000 // redondeo hacia arriba: no mostrar 00:00 antes de tiempo
         val h = totalSeconds / 3600
@@ -139,7 +135,7 @@ object FocusLogic {
         return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
     }
 
-    /** "50 min", "1 h 5 min"… para resúmenes. */
+
     fun formatDuration(ms: Long): String {
         val minutes = ms / MINUTE
         return when {
@@ -150,7 +146,7 @@ object FocusLogic {
     }
 }
 
-/** Tiempo acumulado en foco de una tarea, en este móvil. */
+
 data class FocusStats(val totalMs: Long = 0, val blocks: Int = 0) {
     val isEmpty: Boolean get() = totalMs < MINUTE && blocks == 0
 }

@@ -86,7 +86,7 @@ class ReminderNotifier(context: Context) {
 
     fun cancel(taskId: String) = manager.cancel(notificationId(taskId))
 
-    /** Modo foco: "Retoma: …" a la hora que eligió el usuario. Abre el modo foco de esa tarea. */
+
     @SuppressLint("MissingPermission") // comprobado en canNotify()
     fun showResume(task: Task) {
         if (!canNotify()) return

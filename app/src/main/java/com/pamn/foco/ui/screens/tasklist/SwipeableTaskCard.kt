@@ -32,10 +32,8 @@ import com.pamn.foco.domain.model.Task
 import com.pamn.foco.ui.components.TaskCard
 import com.pamn.foco.ui.theme.FocoTheme
 
-// Tarjeta de la lista que se puede deslizar:
-//  - hacia la derecha la marca como hecha (o pendiente) y vuelve a su sitio
-//  - hacia la izquierda la borra (el snackbar permite deshacer)
-// Deslizar no lo puede hacer TalkBack, así que las dos acciones también van como acciones de accesibilidad.
+// Tarjeta de la lista se puede deslizar:
+
 @Composable
 fun SwipeableTaskCard(
     task: Task,

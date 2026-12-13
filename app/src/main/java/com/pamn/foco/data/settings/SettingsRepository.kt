@@ -31,7 +31,7 @@ class SettingsRepository(context: Context) {
     private val _reminderOffset = MutableStateFlow(readReminderOffset())
     val reminderOffset: StateFlow<ReminderOffset> = _reminderOffset.asStateFlow()
 
-    // Para pedir el permiso de notificaciones una sola vez al entrar; después, desde Ajustes
+
     val notificationPromptShown: Boolean
         get() = prefs.getBoolean(KEY_NOTIFICATION_PROMPT, false)
 
@@ -39,7 +39,7 @@ class SettingsRepository(context: Context) {
         prefs.edit().putBoolean(KEY_NOTIFICATION_PROMPT, true).apply()
     }
 
-    // El diálogo que explica lo del Campus Virtual solo sale la primera vez
+
     val campusIntroShown: Boolean
         get() = prefs.getBoolean(KEY_CAMPUS_INTRO, false)
 

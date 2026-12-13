@@ -7,17 +7,6 @@ import com.pamn.foco.FocoApplication
 
 /*
  * Atajos para llegar al AppContainer.
- *
- * En un ViewModel se usa así (ejemplo de la pantalla de login):
- *
- *   companion object {
- *       val Factory = viewModelFactory {
- *           initializer { LoginViewModel(appContainer.sessionManager) }
- *       }
- *   }
- *
- * y en la pantalla:  viewModel(factory = LoginViewModel.Factory)
- *
  * Así el ViewModel recibe sus dependencias por el constructor y en los tests
  * se le pueden pasar versiones falsas.
  */

@@ -4,8 +4,7 @@ import com.pamn.foco.domain.model.Priority
 import com.pamn.foco.domain.model.Task
 import com.pamn.foco.domain.model.TaskStatus
 
-// Patrón Strategy: cada forma de ordenar implementa la misma interfaz y la lista
-// solo llama a sort(). Para añadir un orden nuevo basta con otra clase, sin tocar la pantalla.
+
 interface TaskSortStrategy {
     val label: String
     fun sort(tasks: List<Task>): List<Task>

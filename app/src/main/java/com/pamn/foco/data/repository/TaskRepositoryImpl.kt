@@ -70,7 +70,7 @@ class TaskRepositoryImpl(
     override fun observeTask(id: String): Flow<Task?> =
         dao.observeTask(id).map { it?.toDomain() }
 
-    // ---------- Escritura (siempre local primero) ----------
+
 
     override suspend fun upsert(task: Task) {
         require(task.title.isNotBlank()) { "El título no puede estar vacío" }
@@ -113,7 +113,7 @@ class TaskRepositoryImpl(
         syncScheduler.requestSync()
     }
 
-    // ---------- Sincronización ----------
+
 
     override suspend fun sync(): Result<Unit> = withContext(ioDispatcher) {
         try {
@@ -160,7 +160,7 @@ class TaskRepositoryImpl(
         }
     }
 
-    // ---------- Sesión ----------
+
 
     override suspend fun hasPendingChanges(): Boolean = withContext(ioDispatcher) {
         val uid = authRepository.currentUser?.uid ?: return@withContext false

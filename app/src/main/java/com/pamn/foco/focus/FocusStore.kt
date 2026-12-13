@@ -53,7 +53,7 @@ class FocusStore(context: Context) {
         _stats.value = _stats.value + (taskId to new)
     }
 
-    // ---------- JSON ----------
+
 
     private fun readSession(): FocusSession? =
         prefs.getString(KEY_SESSION, null)?.let { runCatching { sessionFromJson(JSONObject(it)) }.getOrNull() }
