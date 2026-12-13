@@ -27,7 +27,8 @@ import com.pamn.foco.ui.theme.FocoTheme
 /**
  * Tarjeta neo-brutalista (por ejemplo, cada tarea de la lista).
  * Si tiene [onClick], se hunde al pulsarla como los botones.
- * Con un [containerColor] de acento (amarillo, menta...) el texto pasa a negro.
+ * Con un [containerColor] de acento (amarillo, menta...) el texto pasa a negro; sobre el rojo
+ * de error usa onError, para que se lea bien en los dos modos.
  */
 @Composable
 fun FocoCard(
@@ -38,8 +39,11 @@ fun FocoCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = MaterialTheme.shapes.medium
-    val isSurface = containerColor == MaterialTheme.colorScheme.surface
-    val contentColor = if (isSurface) MaterialTheme.colorScheme.onSurface else FocoTheme.colors.onAccent
+    val contentColor = when (containerColor) {
+        MaterialTheme.colorScheme.surface -> MaterialTheme.colorScheme.onSurface
+        MaterialTheme.colorScheme.error -> MaterialTheme.colorScheme.onError // blanco en claro, negro en oscuro
+        else -> FocoTheme.colors.onAccent
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val press by animatePress(interactionSource, FocoDimens.ShadowSoft, enabled = onClick != null)
 
