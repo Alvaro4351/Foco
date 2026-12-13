@@ -29,7 +29,7 @@ Proyecto final de **Programación de Aplicaciones Móviles Nativas (PAMN)**, ULP
 - **Campus Virtual**: pegando la URL del calendario de Moodle, las entregas y exámenes aparecen como tareas (automatización con n8n).
 - **Resumen diario por correo** con lo que vence hoy y lo atrasado (opcional, n8n).
 - **Modo foco**: pantalla completa para una tarea, con bloques de duración configurable (15/25/50 min o personalizado), descansos, aviso si la tarea vence antes de acabar, "pausar y seguir luego" con nota y recordatorio, y recuperación de la sesión si se cierra la app.
-- **Modo claro y oscuro** (sigue el ajuste del sistema) y textos y controles preparados para TalkBack.
+- **Modo claro y oscuro** (sigue el ajuste del sistema y se puede seleccionar manualmente) y textos y controles preparados para TalkBack.
 
 ## Capturas
 
