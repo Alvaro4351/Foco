@@ -7,6 +7,7 @@ import com.pamn.foco.BuildConfig
 import com.pamn.foco.data.automation.AutomationRepository
 import com.pamn.foco.data.automation.FirebaseAutomationRepository
 import com.pamn.foco.data.local.AppDatabase
+import com.pamn.foco.focus.FocusStore
 import com.pamn.foco.data.remote.FirestoreTaskDataSource
 import com.pamn.foco.data.repository.AuthRepositoryImpl
 import com.pamn.foco.data.repository.TaskRepositoryImpl
@@ -72,4 +73,7 @@ class AppContainer(context: Context) {
     val automationRepository: AutomationRepository by lazy {
         FirebaseAutomationRepository(authRepository, firebaseAuth, firestore, BuildConfig.N8N_BASE_URL)
     }
+
+    // Modo foco: sesión en curso, última configuración y minutos por tarea (en el móvil)
+    val focusStore: FocusStore by lazy { FocusStore(appContext) }
 }

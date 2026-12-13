@@ -16,6 +16,7 @@ import androidx.core.net.toUri
 import com.pamn.foco.MainActivity
 import com.pamn.foco.R
 import com.pamn.foco.domain.model.Priority
+import com.pamn.foco.focus.FocusPhase
 import com.pamn.foco.domain.model.Task
 import com.pamn.foco.ui.navigation.Routes
 
@@ -85,9 +86,59 @@ class ReminderNotifier(context: Context) {
 
     fun cancel(taskId: String) = manager.cancel(notificationId(taskId))
 
+    /** Modo foco: "Retoma: …" a la hora que eligió el usuario. Abre el modo foco de esa tarea. */
+    @SuppressLint("MissingPermission") // comprobado en canNotify()
+    fun showResume(task: Task) {
+        if (!canNotify()) return
+        val id = ("resume" + task.id).hashCode()
+        val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_foco)
+            .setColor(PINK)
+            .setContentTitle("Retoma: ${task.title}")
+            .setContentText("La dejaste a medias. Toca para volver al modo foco.")
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openIntent(Routes.focusDeepLink(task.id), id))
+            .build()
+        notifySafely(id, notification)
+    }
+
+    /** Modo foco: se acabó un bloque o un descanso y la pantalla de foco no estaba a la vista. */
+    @SuppressLint("MissingPermission") // comprobado en canNotify()
+    fun showPhaseEnd(task: Task, finishedPhase: FocusPhase) {
+        if (!canNotify()) return
+        val title = if (finishedPhase == FocusPhase.WORK) "Fin del bloque: toca descanso" else "Fin del descanso"
+        val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_foco)
+            .setColor(PINK)
+            .setContentTitle(title)
+            .setContentText(task.title)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openIntent(Routes.focusDeepLink(task.id), PHASE_END_ID))
+            .build()
+        notifySafely(PHASE_END_ID, notification)
+    }
+
+    fun cancelPhaseEnd() = manager.cancel(PHASE_END_ID)
+
+    @SuppressLint("MissingPermission")
+    private fun notifySafely(id: Int, notification: android.app.Notification) {
+        try {
+            manager.notify(id, notification)
+        } catch (e: SecurityException) {
+            // El permiso se puede quitar justo entre la comprobación y el aviso
+        }
+    }
+
     // Abre la app directamente en el detalle (deep link registrado en FocoNavHost)
-    private fun openTaskIntent(taskId: String, requestCode: Int): PendingIntent {
-        val intent = Intent(Intent.ACTION_VIEW, Routes.taskDeepLink(taskId).toUri(), appContext, MainActivity::class.java)
+    private fun openTaskIntent(taskId: String, requestCode: Int): PendingIntent =
+        openIntent(Routes.taskDeepLink(taskId), requestCode)
+
+    private fun openIntent(deepLink: String, requestCode: Int): PendingIntent {
+        val intent = Intent(Intent.ACTION_VIEW, deepLink.toUri(), appContext, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         return PendingIntent.getActivity(appContext, requestCode, intent, PENDING_FLAGS)
     }
@@ -108,5 +159,6 @@ class ReminderNotifier(context: Context) {
         const val CHANNEL_ID = "recordatorios"
         const val PINK = 0xFFFF7AB6.toInt()
         const val PENDING_FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        const val PHASE_END_ID = 4711
     }
 }
