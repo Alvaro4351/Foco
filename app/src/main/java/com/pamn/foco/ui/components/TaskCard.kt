@@ -33,6 +33,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pamn.foco.domain.model.Priority
 import com.pamn.foco.domain.model.Task
+import com.pamn.foco.ui.theme.Amarillo
+import com.pamn.foco.ui.theme.Menta
+import com.pamn.foco.ui.theme.Rosa
 import com.pamn.foco.ui.theme.FocoDimens
 import com.pamn.foco.ui.theme.FocoTheme
 import com.pamn.foco.util.DueDateFormatter
@@ -43,11 +46,13 @@ fun Priority.label(): String = when (this) {
     Priority.LOW -> "Baja"
 }
 
+// Los colores de prioridad son los mismos en los dos modos (siempre con texto negro):
+// en oscuro el primario es dorado y se confundiría con el amarillo de "Media"
 @Composable
 fun Priority.color(): Color = when (this) {
-    Priority.HIGH -> MaterialTheme.colorScheme.primary
-    Priority.MEDIUM -> MaterialTheme.colorScheme.secondary
-    Priority.LOW -> MaterialTheme.colorScheme.tertiary
+    Priority.HIGH -> Rosa
+    Priority.MEDIUM -> Amarillo
+    Priority.LOW -> Menta
 }
 
 // Tarjeta de una tarea en la lista. Pulsarla abre el detalle; la casilla la marca como hecha.
